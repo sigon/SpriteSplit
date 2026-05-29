@@ -20,9 +20,7 @@ final class DropTargetNSView: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        // explicit pasteboard type for macOS drag-and-drop
         registerForDraggedTypes([NSPasteboard.PasteboardType.fileURL])
-        print("[DropTarget] registered for dragged types")
     }
 
     required init?(coder: NSCoder) {
@@ -30,18 +28,12 @@ final class DropTargetNSView: NSView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        print("[DropTarget] draggingEntered, pasteboard types: \(sender.draggingPasteboard.types ?? [])")
-        return .copy
+        .copy
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        print("[DropTarget] performDragOperation")
         guard let items = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
-              let url = items.first else {
-            print("[DropTarget] failed to read URL from pasteboard")
-            return false
-        }
-        print("[DropTarget] got URL: \(url.path)")
+              let url = items.first else { return false }
         onDrop?(url)
         return true
     }

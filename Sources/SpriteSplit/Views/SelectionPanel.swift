@@ -8,7 +8,7 @@ struct SelectionPanel: View {
         @Bindable var model = model
         VStack(spacing: 0) {
             HStack {
-                Text("选区 (\(model.selections.count))")
+                Text("\(L10n.selections) (\(model.selections.count))")
                     .font(.headline)
                 Spacer()
                 if !model.sourceFileName.isEmpty {
@@ -25,7 +25,7 @@ struct SelectionPanel: View {
 
             if model.selections.isEmpty {
                 Spacer()
-                Text("暂无选区\n拖拽工作区创建选区")
+                Text(L10n.noSelections)
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -65,7 +65,7 @@ struct SelectionPanel: View {
 
             HStack {
                 Button(action: { Task { await model.exportSelections() } }) {
-                    Label("导出全部", systemImage: "square.and.arrow.up")
+                    Label(L10n.exportAll, systemImage: "square.and.arrow.up")
                 }
                 .disabled(model.selections.isEmpty)
                 .buttonStyle(.borderedProminent)
@@ -94,7 +94,7 @@ struct SelectionRowView: View {
         VStack(spacing: 2) {
             // 名称 + 删除按钮
             HStack(spacing: 4) {
-                TextField("名称", text: $selection.name)
+                TextField(L10n.name, text: $selection.name)
                     .font(.caption)
                     .textFieldStyle(.roundedBorder)
                     .disabled(sourceImage == nil)
@@ -105,7 +105,7 @@ struct SelectionRowView: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("删除此选区")
+                .help(L10n.deleteSelection)
             }
 
             // 缩略图
@@ -132,7 +132,7 @@ struct SelectionRowView: View {
 
             // 去背景开关 + 容差
             HStack(spacing: 4) {
-                Toggle("去背景", isOn: $selection.removeBg)
+                Toggle(L10n.removeBg, isOn: $selection.removeBg)
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .font(.caption2)

@@ -1,5 +1,5 @@
 import XCTest
-@testable import PicSplit
+@testable import SpriteSplit
 
 final class GeometryHelpersTests: XCTestCase {
     func testSnapToGrid() {

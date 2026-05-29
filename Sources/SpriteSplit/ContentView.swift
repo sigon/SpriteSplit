@@ -11,7 +11,7 @@ struct ContentView: View {
             WorkspaceView()
         }
         .environment(model)
-        .navigationTitle(model.sourceFileName.isEmpty ? "PicSplit" : model.sourceFileName)
+        .navigationTitle(model.sourceFileName.isEmpty ? L10n.appName : model.sourceFileName)
         .toolbar { toolbarContent }
         .onKeyPress(.delete) {
             model.deleteSelection()
@@ -32,8 +32,7 @@ struct ContentView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup {
-            // 网格大小选择器
-            Picker("网格", selection: Binding(
+            Picker(L10n.gridLabel, selection: Binding(
                 get: { Int(model.gridSize) },
                 set: { model.gridSize = CGFloat($0) }
             )) {
@@ -42,8 +41,7 @@ struct ContentView: View {
                 Text("64").tag(64)
             }
 
-            // 输出尺寸选择器
-            Picker("输出", selection: Binding(
+            Picker(L10n.outputLabel, selection: Binding(
                 get: { Int(model.outputSize.width) },
                 set: { model.outputSize = CGSize(width: $0, height: $0) }
             )) {
@@ -52,18 +50,16 @@ struct ContentView: View {
                 Text("64×64").tag(64)
             }
 
-            // 网格开关
             Button(action: { model.showGrid.toggle() }) {
                 Image(systemName: model.showGrid ? "grid" : "grid")
                     .foregroundColor(model.showGrid ? .accentColor : .secondary)
             }
-            .help("切换网格 (⌘G)")
+            .help(L10n.toggleGridHelp)
 
-            // 导出按钮
             Button(action: { Task { await model.exportSelections() } }) {
                 Image(systemName: "square.and.arrow.up")
             }
-            .help("导出选区 (⌘E)")
+            .help(L10n.exportHelp)
             .disabled(model.selections.isEmpty)
         }
     }

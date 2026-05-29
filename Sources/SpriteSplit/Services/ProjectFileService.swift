@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 struct ProjectFileService {
-    static let fileExtension = "picsplit"
+    static let fileExtension = "spritesplit"
     static let utType = UTType(filenameExtension: fileExtension) ?? .json
 
     static func save(_ project: ProjectModel, to url: URL) throws {

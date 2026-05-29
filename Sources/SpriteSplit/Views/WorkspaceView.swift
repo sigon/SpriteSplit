@@ -89,7 +89,7 @@ struct WorkspaceView: View {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 48))
                 .foregroundColor(.secondary)
-            Text("拖拽图片到此处或 File → Open 打开")
+            Text(L10n.dragOrOpen)
                 .font(.title3)
                 .foregroundColor(.secondary)
         }

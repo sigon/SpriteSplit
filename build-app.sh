@@ -2,10 +2,10 @@
 set -e
 
 BUILD_DIR=".build/app"
-APP_NAME="PicSplit"
+APP_NAME="SpriteSplit"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 
-echo "🔨 Building PicSplit..."
+echo "🔨 Building SpriteSplit..."
 swift build -c release
 
 echo "📦 Creating app bundle..."

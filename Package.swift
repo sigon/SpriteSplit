@@ -2,17 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "PicSplit",
+    name: "SpriteSplit",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "PicSplit",
-            path: "Sources/PicSplit"
+            name: "SpriteSplit",
+            path: "Sources/SpriteSplit"
         ),
         .testTarget(
-            name: "PicSplitTests",
-            dependencies: ["PicSplit"],
-            path: "Tests/PicSplitTests"
+            name: "SpriteSplitTests",
+            dependencies: ["SpriteSplit"],
+            path: "Tests/SpriteSplitTests"
         ),
     ]
 )

@@ -1,5 +1,5 @@
 import XCTest
-@testable import PicSplit
+@testable import SpriteSplit
 
 final class ProjectModelTests: XCTestCase {
     func testProjectEncodeDecode() throws {

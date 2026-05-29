@@ -2,11 +2,11 @@ import SwiftUI
 import AppKit
 
 @main
-struct PicSplitApp: App {
+struct SpriteSplitApp: App {
     @State private var model = AppViewModel()
 
     var body: some Scene {
-        Window("PicSplit", id: "main") {
+        Window(L10n.windowTitle, id: "main") {
             ContentView()
                 .environment(model)
         }
@@ -16,39 +16,39 @@ struct PicSplitApp: App {
             CommandGroup(replacing: .newItem) {}
 
             CommandGroup(after: .newItem) {
-                Button("打开图片...") { openImageFile() }
+                Button(L10n.openImage) { openImageFile() }
                     .keyboardShortcut("o", modifiers: .command)
 
                 Divider()
 
-                Button("打开项目...") { openProjectFile() }
-                Button("保存") { model.saveProject() }
+                Button(L10n.openProject) { openProjectFile() }
+                Button(L10n.save) { model.saveProject() }
                     .keyboardShortcut("s", modifiers: .command)
-                Button("另存为...") { model.saveProjectAs() }
+                Button(L10n.saveAs) { model.saveProjectAs() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
             }
 
             CommandGroup(after: .saveItem) {
-                Button("导出选区...") {
+                Button(L10n.exportSelections) {
                     Task { await model.exportSelections() }
                 }
                 .keyboardShortcut("e", modifiers: .command)
                 .disabled(model.selections.isEmpty)
             }
 
-            CommandMenu("视图") {
-                Button("切换网格") { model.showGrid.toggle() }
+            CommandMenu(L10n.viewMenu) {
+                Button(L10n.toggleGrid) { model.showGrid.toggle() }
                     .keyboardShortcut("g", modifiers: .command)
 
                 Divider()
 
-                Button("实际大小") { model.zoomScale = 1.0 }
+                Button(L10n.actualSize) { model.zoomScale = 1.0 }
                     .keyboardShortcut("0", modifiers: .command)
 
-                Button("放大") { model.zoomScale = min(10, model.zoomScale * 1.25) }
+                Button(L10n.zoomIn) { model.zoomScale = min(10, model.zoomScale * 1.25) }
                     .keyboardShortcut("=", modifiers: .command)
 
-                Button("缩小") { model.zoomScale = max(0.1, model.zoomScale / 1.25) }
+                Button(L10n.zoomOut) { model.zoomScale = max(0.1, model.zoomScale / 1.25) }
                     .keyboardShortcut("-", modifiers: .command)
             }
         }
