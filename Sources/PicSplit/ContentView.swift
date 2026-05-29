@@ -59,15 +59,6 @@ struct ContentView: View {
             }
             .help("切换网格 (⌘G)")
 
-            // 去背景开关
-            Button(action: { model.backgroundRemover.isEnabled.toggle() }) {
-                Image(systemName: model.backgroundRemover.isEnabled
-                    ? "person.crop.circle.badge.checkmark"
-                    : "person.crop.circle")
-                    .foregroundColor(model.backgroundRemover.isEnabled ? .accentColor : .secondary)
-            }
-            .help("去背景")
-
             // 导出按钮
             Button(action: { Task { await model.exportSelections() } }) {
                 Image(systemName: "square.and.arrow.up")

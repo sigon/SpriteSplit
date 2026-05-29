@@ -23,6 +23,7 @@ final class AppViewModel {
 
     // 网格和背景
     var showGrid: Bool = true
+    var removeBackground: Bool = false
     var backgroundRemover = BackgroundRemover()
 
     // 缩放/平移
@@ -151,7 +152,8 @@ final class AppViewModel {
                 from: url,
                 displaySize: displaySize,
                 outputSize: outputSize,
-                backgroundRemover: backgroundRemover,
+                removeBackground: removeBackground,
+                tolerance: backgroundRemover.tolerance,
                 to: directoryURL,
                 baseName: sourceFileName
             )
