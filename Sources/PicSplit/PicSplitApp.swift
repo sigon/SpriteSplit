@@ -21,12 +21,11 @@ struct PicSplitApp: App {
 
                 Divider()
 
-                // TODO: Task 14 — uncomment when saveProject/saveProjectAs/loadProject/ProjectFileService are implemented
-                // Button("打开项目...") { openProjectFile() }
-                // Button("保存") { model.saveProject() }
-                //     .keyboardShortcut("s", modifiers: .command)
-                // Button("另存为...") { model.saveProjectAs() }
-                //     .keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("打开项目...") { openProjectFile() }
+                Button("保存") { model.saveProject() }
+                    .keyboardShortcut("s", modifiers: .command)
+                Button("另存为...") { model.saveProjectAs() }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
             }
 
             CommandGroup(after: .saveItem) {
@@ -63,12 +62,11 @@ struct PicSplitApp: App {
         model.openImage(url: url)
     }
 
-    // TODO: Task 14 — uncomment when ProjectFileService and loadProject are implemented
-    // private func openProjectFile() {
-    //     let panel = NSOpenPanel()
-    //     panel.allowedContentTypes = [ProjectFileService.utType]
-    //     panel.allowsMultipleSelection = false
-    //     guard panel.runModal() == .OK, let url = panel.url else { return }
-    //     model.loadProject(from: url)
-    // }
+    private func openProjectFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [ProjectFileService.utType]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.loadProject(from: url)
+    }
 }

@@ -154,4 +154,68 @@ final class AppViewModel {
             print("导出失败: \(error.localizedDescription)")
         }
     }
+
+    // MARK: - 项目文件保存/加载
+
+    var currentProjectURL: URL?
+    var hasUnsavedChanges: Bool = false
+
+    func saveProject() {
+        guard let url = currentProjectURL else {
+            saveProjectAs()
+            return
+        }
+        let project = ProjectModel(
+            sourceImagePath: sourceImageURL?.path,
+            selections: selections,
+            outputSize: outputSize,
+            gridSize: gridSize
+        )
+        do {
+            try ProjectFileService.save(project, to: url)
+            hasUnsavedChanges = false
+        } catch {
+            print("保存失败: \(error.localizedDescription)")
+        }
+    }
+
+    func saveProjectAs() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [ProjectFileService.utType]
+        panel.nameFieldStringValue = "\(sourceFileName).\(ProjectFileService.fileExtension)"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        currentProjectURL = url
+        saveProject()
+    }
+
+    func loadProject(from url: URL) {
+        do {
+            let project = try ProjectFileService.load(from: url)
+            currentProjectURL = url
+            gridSize = project.gridSize
+            outputSize = project.outputSize
+            selections = project.selections
+            hasUnsavedChanges = false
+
+            if let path = project.sourceImagePath {
+                let imageURL = URL(fileURLWithPath: path)
+                if FileManager.default.fileExists(atPath: path) {
+                    openImage(url: imageURL)
+                } else {
+                    relocateSourceImage(originalPath: path)
+                }
+            }
+        } catch {
+            print("加载失败: \(error.localizedDescription)")
+        }
+    }
+
+    private func relocateSourceImage(originalPath: String) {
+        let panel = NSOpenPanel()
+        panel.message = "原图已移动，请重新定位: \(originalPath)"
+        panel.allowedContentTypes = [.png, .jpeg, .tiff, .bmp, .webP, .heic]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        openImage(url: url)
+    }
 }
