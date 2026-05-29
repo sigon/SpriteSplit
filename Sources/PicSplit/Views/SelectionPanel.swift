@@ -5,53 +5,21 @@ struct SelectionPanel: View {
     @Environment(AppViewModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         VStack(spacing: 0) {
-            // 去背景开关 + 容差
-            VStack(spacing: 4) {
-                HStack {
-                    Text("选区 (\(model.selections.count))")
-                        .font(.headline)
-                    Spacer()
-                    Button(action: {
-                        model.removeBackground.toggle()
-                        if model.removeBackground, let img = model.displayImage {
-                            Task { await model.backgroundRemover.process(image: img) }
-                        }
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: model.removeBackground
-                                ? "person.crop.circle.badge.checkmark"
-                                : "person.crop.circle")
-                            Text(model.removeBackground ? "已去背景" : "去背景")
-                                .font(.caption)
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                }
-
-                if model.removeBackground {
-                    HStack(spacing: 8) {
-                        Text("容差")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                        Slider(value: Binding(
-                            get: { Double(model.backgroundRemover.tolerance) },
-                            set: {
-                                model.backgroundRemover.tolerance = Float($0)
-                                if let img = model.displayImage {
-                                    Task { await model.backgroundRemover.process(image: img) }
-                                }
-                            }
-                        ), in: 0.02...0.40, step: 0.01)
-                        Text(String(format: "%.2f", model.backgroundRemover.tolerance))
-                            .font(.caption2)
-                            .monospacedDigit()
-                            .foregroundColor(.secondary)
-                    }
+            HStack {
+                Text("选区 (\(model.selections.count))")
+                    .font(.headline)
+                Spacer()
+                if !model.sourceFileName.isEmpty {
+                    Text(model.sourceFileName)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 6)
+            .padding(.vertical, 4)
 
             Divider()
 
@@ -65,21 +33,26 @@ struct SelectionPanel: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(model.selections) { selection in
-                            let source: NSImage? = {
-                                if model.removeBackground,
-                                   let masked = model.backgroundRemover.maskedFullImage {
+                        ForEach($model.selections) { $selection in
+                            let src: NSImage? = {
+                                // 去背景 → 用该选区容差对应的蒙版图裁剪
+                                if selection.removeBg,
+                                   let masked = model.backgroundRemover.maskedImage(tolerance: selection.bgTolerance) {
                                     return NSImage(cgImage: masked,
                                         size: NSSize(width: masked.width, height: masked.height))
                                 }
                                 return model.displayImage
                             }()
 
-                            SelectionRow(
-                                selection: selection,
+                            SelectionRowView(
+                                selection: $selection,
                                 isSelected: selection.id == model.selectedID,
                                 outputSize: model.outputSize,
-                                sourceImage: source
+                                sourceImage: src,
+                                onDelete: {
+                                    model.selectedID = selection.id
+                                    model.deleteSelection()
+                                }
                             )
                             .onTapGesture { model.selectedID = selection.id }
                         }
@@ -106,30 +79,48 @@ struct SelectionPanel: View {
             }
             .padding(8)
         }
-        .frame(minWidth: 220)
+        .frame(minWidth: 240)
     }
 }
 
-struct SelectionRow: View {
-    let selection: SelectionModel
+struct SelectionRowView: View {
+    @Binding var selection: SelectionModel
     let isSelected: Bool
     let outputSize: CGSize
     let sourceImage: NSImage?
+    var onDelete: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
+            // 名称 + 删除按钮
+            HStack(spacing: 4) {
+                TextField("名称", text: $selection.name)
+                    .font(.caption)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(sourceImage == nil)
+
+                Button(action: { onDelete?() }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("删除此选区")
+            }
+
+            // 缩略图
             thumbnailView
                 .aspectRatio(selection.rect.width / selection.rect.height, contentMode: .fit)
                 .frame(maxWidth: 180, maxHeight: 80)
                 .clipShape(RoundedRectangle(cornerRadius: 4))
                 .overlay(
                     RoundedRectangle(cornerRadius: 4)
-                        .stroke(isSelected ? Color.accentColor : Color.white.opacity(0.2), lineWidth: isSelected ? 2 : 1)
+                        .stroke(isSelected ? Color.accentColor : Color.white.opacity(0.2),
+                                lineWidth: isSelected ? 2 : 1)
                 )
 
+            // 尺寸 + 输出
             HStack {
-                Text("(\(Int(selection.rect.origin.x)), \(Int(selection.rect.origin.y)))")
-                    .font(.caption2)
                 Text("\(Int(selection.rect.width))×\(Int(selection.rect.height))")
                     .font(.caption2)
                     .foregroundColor(.secondary)
@@ -137,6 +128,23 @@ struct SelectionRow: View {
                 Text("→ \(Int(outputSize.width))×\(Int(outputSize.height))")
                     .font(.caption2)
                     .foregroundColor(.accentColor)
+            }
+
+            // 去背景开关 + 容差
+            HStack(spacing: 4) {
+                Toggle("去背景", isOn: $selection.removeBg)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption2)
+
+                if selection.removeBg {
+                    Slider(value: $selection.bgTolerance, in: 0.02...0.40, step: 0.01)
+                        .controlSize(.mini)
+                    Text(String(format: "%.2f", selection.bgTolerance))
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundColor(.secondary)
+                }
             }
         }
         .padding(6)
@@ -175,8 +183,7 @@ struct SelectionRow: View {
         source.draw(
             in: NSRect(origin: .zero, size: clamped.size),
             from: NSRect(x: clamped.origin.x, y: flippedY, width: clamped.width, height: clamped.height),
-            operation: .copy,
-            fraction: 1.0
+            operation: .copy, fraction: 1.0
         )
         result.unlockFocus()
         return result

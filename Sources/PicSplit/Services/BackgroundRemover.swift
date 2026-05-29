@@ -3,27 +3,37 @@ import AppKit
 @Observable
 final class BackgroundRemover {
     var isProcessing: Bool = false
-    var hasForeground: Bool = false
-    var maskedFullImage: CGImage?
 
-    var tolerance: Float = 0.15
+    // 缓存：按容差值存储蒙版图
+    private var cache: [Float: CGImage] = [:]
+    private var fullCGImage: CGImage?
 
-    func process(image: NSImage) async {
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            hasForeground = false
-            return
+    /// 获取指定容差的蒙版图（自动计算或从缓存取）
+    func maskedImage(tolerance: Float) -> CGImage? {
+        // 四舍五入容差到两位小数做 key
+        let key = round(tolerance * 100) / 100
+
+        if let cached = cache[key] { return cached }
+
+        guard let cg = fullCGImage else { return nil }
+
+        if let result = floodFill(cgImage: cg, tolerance: key) {
+            cache[key] = result
+            return result
         }
-
-        isProcessing = true
-        defer { isProcessing = false }
-
-        maskedFullImage = floodFillMask(cgImage: cgImage)
-        hasForeground = maskedFullImage != nil
+        return nil
     }
 
-    // MARK: - 边缘泛洪 → 灰度 mask → CGImage.masking()
+    /// 设置全图源，从已有缓存取或预计算默认容差
+    func setSource(_ cgImage: CGImage) {
+        fullCGImage = cgImage
+        cache.removeAll()
+        // 预计算默认容差
+        _ = maskedImage(tolerance: 0.15)
+    }
 
-    func floodFillMask(cgImage: CGImage) -> CGImage? {
+    /// 边缘泛洪去背景
+    private func floodFill(cgImage: CGImage, tolerance: Float) -> CGImage? {
         let rep = NSBitmapImageRep(cgImage: cgImage)
         guard let src = rep.bitmapData else { return nil }
 
@@ -32,21 +42,25 @@ final class BackgroundRemover {
         let rowBytes = rep.bytesPerRow
         let total = w * h
 
-        // 自动检测背景色
+        // 检测背景色
         var samples: [(Int32, Int32, Int32)] = []
-        func addSample(_ x: Int, _ y: Int) {
-            let off = y * rowBytes + x * bpp
-            samples.append((Int32(src[off]), Int32(src[off+1]), Int32(src[off+2])))
+        for x in 0..<w {
+            for y in [0, h - 1] {
+                let off = y * rowBytes + x * bpp
+                samples.append((Int32(src[off]), Int32(src[off+1]), Int32(src[off+2])))
+            }
         }
-        for x in 0..<w { addSample(x, 0); addSample(x, h - 1) }
-        for y in 1..<(h - 1) { addSample(0, y); addSample(w - 1, y) }
-
+        for y in 1..<(h - 1) {
+            for x in [0, w - 1] {
+                let off = y * rowBytes + x * bpp
+                samples.append((Int32(src[off]), Int32(src[off+1]), Int32(src[off+2])))
+            }
+        }
         let bgR = samples.map(\.0).sorted()[samples.count / 2]
         let bgG = samples.map(\.1).sorted()[samples.count / 2]
         let bgB = samples.map(\.2).sorted()[samples.count / 2]
         let th = Int32(Float(255) * tolerance)
 
-        // 泛洪标记
         var visited = [UInt8](repeating: 0, count: total)
         var queue = [(Int, Int)]()
         queue.reserveCapacity(total / 4)
@@ -83,7 +97,6 @@ final class BackgroundRemover {
             }
         }
 
-        // 创建灰度 mask: 255 = 保留, 0 = 透明
         guard let maskCtx = CGContext(
             data: nil, width: w, height: h,
             bitsPerComponent: 8, bytesPerRow: w,
@@ -100,8 +113,6 @@ final class BackgroundRemover {
         }
 
         guard let maskImage = maskCtx.makeImage() else { return nil }
-
-        // CGImage.masking() — 标准灰度 mask，不会出错
         return cgImage.masking(maskImage)
     }
 }

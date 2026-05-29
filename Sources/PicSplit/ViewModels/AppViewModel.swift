@@ -23,7 +23,6 @@ final class AppViewModel {
 
     // 网格和背景
     var showGrid: Bool = true
-    var removeBackground: Bool = false
     var backgroundRemover = BackgroundRemover()
 
     // 缩放/平移
@@ -65,8 +64,9 @@ final class AppViewModel {
             displaySize = CGSize(width: downsampled.width, height: downsampled.height)
         }
 
-        Task {
-            await backgroundRemover.process(image: sourceImage!)
+        // 设置全图源，预计算默认容差蒙版
+        if let cg = displayImage?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            backgroundRemover.setSource(cg)
         }
     }
 
@@ -93,7 +93,8 @@ final class AppViewModel {
             height: snapToGrid(value: rect.height, gridSize: gridSize)
         )
 
-        let selection = SelectionModel(rect: snapped)
+        var selection = SelectionModel(rect: snapped)
+        selection.name = "\(sourceFileName)_\(selections.count + 1)"
         selections.append(selection)
         selectedID = selection.id
         isDraggingSelection = false
@@ -154,8 +155,7 @@ final class AppViewModel {
                 from: url,
                 displaySize: displaySize,
                 outputSize: outputSize,
-                removeBackground: removeBackground,
-                tolerance: backgroundRemover.tolerance,
+                backgroundRemover: backgroundRemover,
                 to: directoryURL,
                 baseName: sourceFileName
             )

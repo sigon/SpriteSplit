@@ -8,12 +8,12 @@ struct ExportService {
         from sourceURL: URL,
         displaySize: CGSize,
         outputSize: CGSize,
-        removeBackground: Bool,
-        tolerance: Float,
+        backgroundRemover: BackgroundRemover,
         to directoryURL: URL,
         baseName: String
     ) async throws -> [URL] {
-        guard let fullImage = NSImage(contentsOf: sourceURL) else {
+        guard let fullImage = NSImage(contentsOf: sourceURL),
+              let fullCG = fullImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             throw ExportError.cannotLoadSource
         }
 
@@ -21,24 +21,8 @@ struct ExportService {
         let scaleX = imageSize.width / displaySize.width
         let scaleY = imageSize.height / displaySize.height
 
-        // 去背景：对全分辨率图片运行泛洪
-        let workImage: NSImage
-        if removeBackground {
-            if let cg = fullImage.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-                let remover = BackgroundRemover()
-                remover.tolerance = tolerance
-                if let masked = remover.floodFillMask(cgImage: cg) {
-                    workImage = NSImage(cgImage: masked,
-                                        size: NSSize(width: masked.width, height: masked.height))
-                } else {
-                    workImage = fullImage
-                }
-            } else {
-                workImage = fullImage
-            }
-        } else {
-            workImage = fullImage
-        }
+        // 设置全图源并预计算
+        backgroundRemover.setSource(fullCG)
 
         var exportedURLs: [URL] = []
 
@@ -54,9 +38,17 @@ struct ExportService {
             let sourceRect = NSRect(x: cropRect.origin.x, y: flippedY,
                                      width: cropRect.width, height: cropRect.height)
 
+            let srcImg: NSImage = {
+                if selection.removeBg,
+                   let masked = backgroundRemover.maskedImage(tolerance: selection.bgTolerance) {
+                    return NSImage(cgImage: masked, size: NSSize(width: masked.width, height: masked.height))
+                }
+                return fullImage
+            }()
+
             let cropped = NSImage(size: cropRect.size)
             cropped.lockFocus()
-            workImage.draw(
+            srcImg.draw(
                 in: NSRect(origin: .zero, size: cropRect.size),
                 from: sourceRect, operation: .copy, fraction: 1.0
             )
@@ -67,8 +59,10 @@ struct ExportService {
             }
 
             let scaled = scaleImage(croppedCG, to: outputSize)
-            let fileName = "\(baseName)_\(String(format: "%03d", index + 1)).png"
-            let fileURL = directoryURL.appendingPathComponent(fileName)
+            let name = selection.name.isEmpty
+                ? "\(baseName)_\(String(format: "%03d", index + 1))"
+                : selection.name
+            let fileURL = directoryURL.appendingPathComponent("\(name).png")
 
             try savePNG(image: scaled, to: fileURL)
             exportedURLs.append(fileURL)
