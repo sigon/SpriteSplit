@@ -1,10 +1,8 @@
 import SwiftUI
-import UniformTypeIdentifiers
+import AppKit
 
 struct WorkspaceView: View {
     @Environment(AppViewModel.self) private var model
-    @State private var isSpacePressed = false
-    @State private var initialZoom: CGFloat = 1.0
 
     var body: some View {
         GeometryReader { geometry in
@@ -16,46 +14,72 @@ struct WorkspaceView: View {
                 if let image = model.displayImage {
                     let displaySize = fitSize(model.displaySize, in: viewSize)
 
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: displaySize.width, height: displaySize.height)
-                        .position(x: viewSize.width / 2, y: viewSize.height / 2)
-                        .scaleEffect(model.zoomScale)
-                        .offset(model.panOffset)
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        HStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            ZStack(alignment: .topLeading) {
+                                Image(nsImage: image)
+                                    .resizable()
+                                    .frame(width: displaySize.width, height: displaySize.height)
 
-                    if model.showGrid {
-                        GridOverlay(
-                            imageSize: model.displaySize,
-                            viewSize: viewSize,
-                            gridSize: model.gridSize
-                        )
+                                if model.showGrid {
+                                    GridOverlay(
+                                        imageSize: model.displaySize,
+                                        viewSize: displaySize,
+                                        gridSize: model.gridSize
+                                    )
+                                }
+
+                                SelectionOverlay(
+                                    selections: model.selections,
+                                    selectedID: model.selectedID,
+                                    imageSize: model.displaySize,
+                                    viewSize: displaySize,
+                                    isDragging: model.isDraggingSelection,
+                                    dragRect: model.currentDragRect,
+                                    onSelect: { model.selectedID = $0 },
+                                    onMove: { id, origin in
+                                        model.moveSelection(id: id, to: origin)
+                                    },
+                                    onResize: { id, size in
+                                        model.resizeSelection(id: id, to: size)
+                                    },
+                                    onNewSelectionStart: { pt in
+                                        model.isDraggingSelection = true
+                                        model.dragStart = pt
+                                    },
+                                    onNewSelectionUpdate: { pt in
+                                        model.dragCurrent = pt
+                                    },
+                                    onNewSelectionEnd: {
+                                        model.commitDragSelection(constrainSquare: true)
+                                    },
+                                    onMoveEnd: { id, origin in
+                                        model.moveSelection(id: id, to: origin)
+                                    },
+                                    onResizeEnd: { id, size, origin in
+                                        model.resizeSelection(id: id, to: size)
+                                        model.moveSelection(id: id, to: origin)
+                                    }
+                                )
+                            }
+                            .frame(width: displaySize.width, height: displaySize.height)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxHeight: .infinity)
+                        Spacer(minLength: 0)
                     }
-
-                    SelectionOverlay(
-                        selections: model.selections,
-                        selectedID: model.selectedID,
-                        imageSize: model.displaySize,
-                        viewSize: viewSize,
-                        isDragging: model.isDraggingSelection,
-                        dragRect: model.currentDragRect,
-                        onSelect: { model.selectedID = $0 },
-                        onMove: { id, origin in model.moveSelection(id: id, to: origin) },
-                        onResize: { id, size in model.resizeSelection(id: id, to: size) }
-                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     emptyState
                 }
-            }
-            .gesture(spaceDragGesture)
-            .gesture(selectionDragGesture)
-            .gesture(magnifyGesture)
-            .onKeyPress(keys: [KeyEquivalent.space], phases: KeyPress.Phases.all) { press in
-                isSpacePressed = (press.phase == .down)
-                return .handled
-            }
-            .onDrop(of: [UTType.fileURL], isTargeted: nil as Binding<Bool>?) { providers in
-                handleDrop(providers: providers)
+
+                DropTargetView { url in
+                    model.openImage(url: url)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
             }
         }
     }
@@ -69,56 +93,5 @@ struct WorkspaceView: View {
                 .font(.title3)
                 .foregroundColor(.secondary)
         }
-    }
-
-    private var selectionDragGesture: some Gesture {
-        DragGesture(minimumDistance: 2)
-            .onChanged { value in
-                if isSpacePressed { return }
-                if !model.isDraggingSelection {
-                    model.isDraggingSelection = true
-                    model.dragStart = value.startLocation
-                }
-                model.dragCurrent = value.location
-            }
-            .onEnded { _ in
-                guard model.isDraggingSelection else { return }
-                let constrainSquare = NSEvent.modifierFlags.contains(.shift)
-                model.commitDragSelection(constrainSquare: constrainSquare)
-            }
-    }
-
-    private var spaceDragGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                guard isSpacePressed else { return }
-                model.panOffset = CGSize(
-                    width: model.panOffset.width + value.translation.width,
-                    height: model.panOffset.height + value.translation.height
-                )
-            }
-    }
-
-    private var magnifyGesture: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                model.zoomScale = max(0.1, min(10, initialZoom * value.magnification))
-            }
-            .onEnded { _ in
-                initialZoom = model.zoomScale
-            }
-    }
-
-    private func handleDrop(providers: [NSItemProvider]) -> Bool {
-        guard let provider = providers.first else { return false }
-        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { data, _ in
-            guard let data = data as? Data,
-                  let path = String(data: data, encoding: .utf8),
-                  let url = URL(string: path) else { return }
-            DispatchQueue.main.async {
-                model.openImage(url: url)
-            }
-        }
-        return true
     }
 }

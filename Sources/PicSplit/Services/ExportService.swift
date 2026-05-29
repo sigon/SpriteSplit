@@ -6,21 +6,46 @@ struct ExportService {
     static func export(
         selections: [SelectionModel],
         from sourceURL: URL,
+        displaySize: CGSize,
         outputSize: CGSize,
         backgroundRemover: BackgroundRemover?,
         to directoryURL: URL,
         baseName: String
     ) async throws -> [URL] {
-        guard let fullCG = ImageLoader.fullResolutionCGImage(from: sourceURL) else {
+        guard let fullImage = NSImage(contentsOf: sourceURL) else {
             throw ExportError.cannotLoadSource
         }
+
+        let imageSize = fullImage.size
+        let scaleX = imageSize.width / displaySize.width
+        let scaleY = imageSize.height / displaySize.height
 
         var exportedURLs: [URL] = []
 
         for (index, selection) in selections.enumerated() {
-            let cropRect = selection.rect.integral
+            // 从显示坐标缩放到原图坐标
+            let cropRect = CGRect(
+                x: selection.rect.origin.x * scaleX,
+                y: selection.rect.origin.y * scaleY,
+                width: selection.rect.width * scaleX,
+                height: selection.rect.height * scaleY
+            ).integral
 
-            guard let cropped = fullCG.cropping(to: cropRect) else {
+            // 使用 NSImage 绘制裁剪，AppKit 自动处理坐标系
+            let flippedY = imageSize.height - cropRect.origin.y - cropRect.height
+            let sourceRect = NSRect(x: cropRect.origin.x, y: flippedY, width: cropRect.width, height: cropRect.height)
+
+            let croppedImage = NSImage(size: cropRect.size)
+            croppedImage.lockFocus()
+            fullImage.draw(
+                in: NSRect(origin: .zero, size: cropRect.size),
+                from: sourceRect,
+                operation: .copy,
+                fraction: 1.0
+            )
+            croppedImage.unlockFocus()
+
+            guard let cropped = croppedImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                 throw ExportError.cannotCrop(selection: index)
             }
 

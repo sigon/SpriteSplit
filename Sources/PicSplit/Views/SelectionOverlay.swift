@@ -11,112 +11,167 @@ struct SelectionOverlay: View {
     var onSelect: (UUID) -> Void = { _ in }
     var onMove: (UUID, CGPoint) -> Void = { _, _ in }
     var onResize: (UUID, CGSize) -> Void = { _, _ in }
+    var onNewSelectionStart: (CGPoint) -> Void = { _ in }
+    var onNewSelectionUpdate: (CGPoint) -> Void = { _ in }
+    var onNewSelectionEnd: () -> Void = {}
+    var onMoveEnd: (UUID, CGPoint) -> Void = { _, _ in }
+    var onResizeEnd: (UUID, CGSize, CGPoint) -> Void = { _, _, _ in }
+
+    private let handleSize: CGFloat = 14
+
+    @State private var dragTarget: DragTarget?
+    @State private var dragStartPoint: CGPoint = .zero
+
+    private enum DragTarget {
+        case newSelection
+        case move(id: UUID, startOrigin: CGPoint)
+        case resize(id: UUID, corner: Corner, startOrigin: CGPoint, startSize: CGSize)
+    }
+
+    private enum Corner { case topLeading, topTrailing, bottomLeading, bottomTrailing }
 
     var body: some View {
-        ZStack {
-            ForEach(selections) { selection in
-                SelectionHandleView(
-                    selection: selection,
-                    isSelected: selection.id == selectedID,
-                    imageSize: imageSize,
-                    viewSize: viewSize,
-                    onTap: { onSelect(selection.id) },
-                    onMove: { origin in onMove(selection.id, origin) },
-                    onResize: { size in onResize(selection.id, size) }
-                )
+        let invX = imageSize.width / viewSize.width   // image → view: divide
+        let invY = imageSize.height / viewSize.height
+        let scaleX = viewSize.width / imageSize.width  // view → image: multiply
+        let scaleY = viewSize.height / imageSize.height
+
+        Canvas { context, size in
+
+            for selection in selections {
+                let isSel = selection.id == selectedID
+                let vr = viewRect(selection, invX: invX, invY: invY)
+
+                context.fill(Path(vr),
+                    with: .color(isSel ? Color.accentColor.opacity(0.12) : Color.accentColor.opacity(0.05)))
+                context.stroke(Path(vr),
+                    with: .color(isSel ? Color.accentColor : Color.white.opacity(0.5)),
+                    lineWidth: isSel ? 2 : 1)
+
+                if isSel {
+                    let h: CGFloat = 6
+                    for pt in cornerPoints(vr) {
+                        context.fill(Path(ellipseIn: CGRect(x: pt.x-h, y: pt.y-h, width: h*2, height: h*2)),
+                                     with: .color(.accentColor))
+                    }
+                }
             }
 
             if isDragging, let rect = dragRect {
-                Rectangle()
-                    .stroke(Color.accentColor, lineWidth: 1)
-                    .background(Color.accentColor.opacity(0.15))
-                    .frame(width: rect.width, height: rect.height)
-                    .position(x: rect.midX, y: rect.midY)
+                let vr = CGRect(x: rect.origin.x/invX, y: rect.origin.y/invY,
+                                width: rect.width/invX, height: rect.height/invY)
+                context.fill(Path(vr), with: .color(Color.accentColor.opacity(0.15)))
+                context.stroke(Path(vr), with: .color(.accentColor), lineWidth: 1)
             }
         }
-    }
-}
-
-struct SelectionHandleView: View {
-    let selection: SelectionModel
-    let isSelected: Bool
-    let imageSize: CGSize
-    let viewSize: CGSize
-
-    var onTap: () -> Void = {}
-    var onMove: (CGPoint) -> Void = { _ in }
-    var onResize: (CGSize) -> Void = { _ in }
-
-    private var viewRect: CGRect {
-        imageToView(rect: selection.rect, imageSize: imageSize, viewSize: viewSize)
+        .gesture(combinedGesture(invX: invX, invY: invY, scaleX: scaleX, scaleY: scaleY))
+        // 保持响应区域，Canvas 默认不占手势空间
+        .contentShape(Rectangle())
     }
 
-    @State private var dragOffset: CGSize = .zero
-
-    var body: some View {
-        let rect = viewRect
-        ZStack {
-            Rectangle()
-                .stroke(isSelected ? Color.accentColor : Color.white.opacity(0.6), lineWidth: isSelected ? 2 : 1)
-                .background(Color.accentColor.opacity(isSelected ? 0.1 : 0.05))
-
-            if isSelected {
-                // 四角缩放手柄
-                handle(at: .topLeading, in: rect)
-                handle(at: .topTrailing, in: rect)
-                handle(at: .bottomLeading, in: rect)
-                handle(at: .bottomTrailing, in: rect)
-            }
-        }
-        .frame(width: rect.width, height: rect.height)
-        .position(x: rect.midX, y: rect.midY)
-        .onTapGesture { onTap() }
-        .gesture(
-            DragGesture()
-                .onChanged { value in
-                    dragOffset = value.translation
-                }
-                .onEnded { value in
-                    let newOrigin = CGPoint(
-                        x: selection.rect.origin.x + value.translation.width / (viewRect.width / selection.rect.width),
-                        y: selection.rect.origin.y + value.translation.height / (viewRect.height / selection.rect.height)
-                    )
-                    onMove(newOrigin)
-                    dragOffset = .zero
-                }
-        )
+    private func viewRect(_ sel: SelectionModel, invX: CGFloat, invY: CGFloat) -> CGRect {
+        CGRect(x: sel.rect.origin.x/invX, y: sel.rect.origin.y/invY,
+               width: sel.rect.width/invX, height: sel.rect.height/invY)
     }
 
-    private func handle(at corner: Corner, in rect: CGRect) -> some View {
-        let handleSize: CGFloat = 8
-        let point = corner.point(in: rect)
-        return Circle()
-            .fill(Color.accentColor)
-            .frame(width: handleSize, height: handleSize)
-            .position(point)
-            .gesture(
-                DragGesture()
-                    .onChanged { _ in }
-                    .onEnded { value in
-                        let scaleX = imageSize.width / viewSize.width
-                        let scaleY = imageSize.height / viewSize.height
-                        let newWidth = selection.rect.width + value.translation.width * scaleX
-                        let newHeight = selection.rect.height + value.translation.height * scaleY
-                        onResize(CGSize(width: max(newWidth, 1), height: max(newHeight, 1)))
+    private func cornerPoints(_ vr: CGRect) -> [CGPoint] {
+        [CGPoint(x: vr.minX, y: vr.minY),
+         CGPoint(x: vr.maxX, y: vr.minY),
+         CGPoint(x: vr.minX, y: vr.maxY),
+         CGPoint(x: vr.maxX, y: vr.maxY)]
+    }
+
+    // MARK: - 统一手势
+
+    // invX = imageSize/viewSize: for view→image (*), image→view (/)
+    // scaleX = viewSize/imageSize: for image→view (*)
+    private func combinedGesture(invX: CGFloat, invY: CGFloat, scaleX: CGFloat, scaleY: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let pt = value.startLocation
+                let translation = value.translation
+
+                if dragTarget == nil {
+                    // 首次：hit test 判断操作类型
+                    dragStartPoint = pt
+                    let imgPt = CGPoint(x: pt.x * invX, y: pt.y * invY)
+
+                    // 检查角手柄（用 invX/invY 做 image→view 转换）
+                    if let selected = selections.first(where: { $0.id == selectedID }) {
+                        let vr = viewRect(selected, invX: invX, invY: invY)
+                        let corners = zip([Corner.topLeading, .topTrailing, .bottomLeading, .bottomTrailing],
+                                          cornerPoints(vr))
+                        for (corner, cp) in corners {
+                            let hr = CGRect(x: cp.x - handleSize/2, y: cp.y - handleSize/2,
+                                            width: handleSize, height: handleSize)
+                            if hr.contains(pt) {
+                                dragTarget = .resize(id: selected.id, corner: corner,
+                                                     startOrigin: selected.rect.origin,
+                                                     startSize: selected.rect.size)
+                                return
+                            }
+                        }
+                        if vr.contains(pt) {
+                            dragTarget = .move(id: selected.id, startOrigin: selected.rect.origin)
+                            return
+                        }
                     }
-            )
-    }
-}
 
-private enum Corner {
-    case topLeading, topTrailing, bottomLeading, bottomTrailing
+                    // 检查其他选区
+                    for sel in selections.reversed() where sel.id != selectedID {
+                        let vr = viewRect(sel, invX: invX, invY: invY)
+                        if vr.contains(pt) {
+                            onSelect(sel.id)
+                            dragTarget = .move(id: sel.id, startOrigin: sel.rect.origin)
+                            return
+                        }
+                    }
 
-    func point(in rect: CGRect) -> CGPoint {
-        switch self {
-        case .topLeading: return CGPoint(x: rect.minX, y: rect.minY)
-        case .topTrailing: return CGPoint(x: rect.maxX, y: rect.minY)
-        case .bottomLeading: return CGPoint(x: rect.minX, y: rect.maxY)
-        case .bottomTrailing: return CGPoint(x: rect.maxX, y: rect.maxY)
-        }
+                    // 空白区域 → 新建选区
+                    dragTarget = .newSelection
+                    onNewSelectionStart(imgPt)
+                }
+
+                // 持续拖拽（用 invX/invY 做 view→image 转换）
+                switch dragTarget {
+                case .newSelection:
+                    let imgPt = CGPoint(x: value.location.x * invX, y: value.location.y * invY)
+                    onNewSelectionUpdate(imgPt)
+                case .move(let id, let startOrigin):
+                    let dx = translation.width * invX
+                    let dy = translation.height * invY
+                    onMove(id, CGPoint(x: startOrigin.x + dx, y: startOrigin.y + dy))
+                case .resize(let id, let corner, let startOrigin, let startSize):
+                    let dw = translation.width * invX
+                    let dh = translation.height * invY
+                    var newOrigin = startOrigin
+                    var newSize = startSize
+
+                    switch corner {
+                    case .bottomTrailing:
+                        newSize = CGSize(width: startSize.width + dw, height: startSize.height + dh)
+                    case .topLeading:
+                        newSize = CGSize(width: startSize.width - dw, height: startSize.height - dh)
+                        newOrigin = CGPoint(x: startOrigin.x + dw, y: startOrigin.y + dh)
+                    case .topTrailing:
+                        newSize = CGSize(width: startSize.width + dw, height: startSize.height - dh)
+                        newOrigin = CGPoint(x: startOrigin.x, y: startOrigin.y + dh)
+                    case .bottomLeading:
+                        newSize = CGSize(width: startSize.width - dw, height: startSize.height + dh)
+                        newOrigin = CGPoint(x: startOrigin.x + dw, y: startOrigin.y)
+                    }
+
+                    let side = max(newSize.width, newSize.height, 4)
+                    onResizeEnd(id, CGSize(width: side, height: side), newOrigin)
+                case nil:
+                    break
+                }
+            }
+            .onEnded { _ in
+                if case .newSelection = dragTarget {
+                    onNewSelectionEnd()
+                }
+                dragTarget = nil
+            }
     }
 }

@@ -78,12 +78,12 @@ final class AppViewModel {
     func commitDragSelection(constrainSquare: Bool) {
         guard var rect = currentDragRect else { return }
 
-        if rect.width < gridSize || rect.height < gridSize { return }
+        // 最小选区 4 像素（image 空间坐标）
+        if rect.width < 4 || rect.height < 4 { return }
 
-        if constrainSquare {
-            let side = max(rect.width, rect.height)
-            rect = CGRect(x: rect.origin.x, y: rect.origin.y, width: side, height: side)
-        }
+        // 始终正方形
+        let side = max(rect.width, rect.height)
+        rect = CGRect(x: rect.origin.x, y: rect.origin.y, width: side, height: side)
 
         let snapped = CGRect(
             x: snapToGrid(value: rect.origin.x, gridSize: gridSize),
@@ -106,25 +106,29 @@ final class AppViewModel {
 
     func moveSelection(id: UUID, to origin: CGPoint) {
         guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
-        let snapped = CGPoint(
+        var sel = selections[index]
+        sel.rect.origin = CGPoint(
             x: snapToGrid(value: origin.x, gridSize: gridSize),
             y: snapToGrid(value: origin.y, gridSize: gridSize)
         )
-        selections[index].rect.origin = snapped
+        selections[index] = sel  // 替换整个元素触发 @Observable 更新
     }
 
     func resizeSelection(id: UUID, to size: CGSize) {
         guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
-        let snapped = CGSize(
+        var sel = selections[index]
+        sel.rect.size = CGSize(
             width: snapToGrid(value: size.width, gridSize: gridSize),
             height: snapToGrid(value: size.height, gridSize: gridSize)
         )
-        selections[index].rect.size = snapped
+        selections[index] = sel
     }
 
     func setSelectionRect(id: UUID, rect: CGRect) {
         guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
-        selections[index].rect = rect
+        var sel = selections[index]
+        sel.rect = rect
+        selections[index] = sel
     }
 
     // MARK: - 导出
@@ -145,6 +149,7 @@ final class AppViewModel {
             let _ = try await ExportService.export(
                 selections: selections,
                 from: url,
+                displaySize: displaySize,
                 outputSize: outputSize,
                 backgroundRemover: backgroundRemover,
                 to: directoryURL,
