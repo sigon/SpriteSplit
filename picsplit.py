@@ -41,7 +41,7 @@ def parse_size(s: str) -> tuple[int, int]:
 def remove_bg(image_bytes: bytes, threshold: float = 0.5) -> bytes:
     """使用 rembg 去背景，返回透明 PNG 的 bytes"""
     from rembg import remove, new_session
-    session = new_session("u2net")
+    session = new_session("u2netp")
     return remove(image_bytes, session=session, alpha_matting=True,
                   alpha_matting_foreground_threshold=threshold)
 
