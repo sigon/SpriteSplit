@@ -108,9 +108,10 @@ final class AppViewModel {
     func moveSelection(id: UUID, to origin: CGPoint) {
         guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
         var sel = selections[index]
+        // 移动也只用 1px 步长，不做 32px 跳
         sel.rect.origin = CGPoint(
-            x: snapToGrid(value: origin.x, gridSize: gridSize),
-            y: snapToGrid(value: origin.y, gridSize: gridSize)
+            x: snapToGrid(value: origin.x, gridSize: 1),
+            y: snapToGrid(value: origin.y, gridSize: 1)
         )
         selections[index] = sel  // 替换整个元素触发 @Observable 更新
     }
@@ -118,9 +119,10 @@ final class AppViewModel {
     func resizeSelection(id: UUID, to size: CGSize) {
         guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
         var sel = selections[index]
+        let step = max(1, gridSize / 4)  // resize 用更细的步长
         sel.rect.size = CGSize(
-            width: snapToGrid(value: size.width, gridSize: gridSize),
-            height: snapToGrid(value: size.height, gridSize: gridSize)
+            width: snapToGrid(value: size.width, gridSize: step),
+            height: snapToGrid(value: size.height, gridSize: step)
         )
         selections[index] = sel
     }

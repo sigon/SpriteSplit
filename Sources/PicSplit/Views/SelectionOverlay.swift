@@ -138,12 +138,13 @@ struct SelectionOverlay: View {
                     let imgPt = CGPoint(x: value.location.x * invX, y: value.location.y * invY)
                     onNewSelectionUpdate(imgPt)
                 case .move(let id, let startOrigin):
-                    let dx = translation.width * invX
-                    let dy = translation.height * invY
+                    let dx = translation.width
+                    let dy = translation.height
                     onMove(id, CGPoint(x: startOrigin.x + dx, y: startOrigin.y + dy))
                 case .resize(let id, let corner, let startOrigin, let startSize):
-                    let dw = translation.width * invX
-                    let dh = translation.height * invY
+                    // 直接用 view 坐标做像素步进（1:1），不做放大
+                    let dw = translation.width
+                    let dh = translation.height
                     var newOrigin = startOrigin
                     var newSize = startSize
 
