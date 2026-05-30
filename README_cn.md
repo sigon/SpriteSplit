@@ -52,6 +52,8 @@ python picsplit.py input.png -o output/ -m isnet -s 0,0,64,64 --size 32x32
 - NSBitmapImageRep 像素级颜色检测
 - MVVM 架构 + @Observable 状态管理
 
+[English](README.md)
+
 ## 许可证
 
 MIT

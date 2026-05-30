@@ -52,6 +52,8 @@ python picsplit.py input.png -o output/ -m isnet -s 0,0,64,64 --size 32x32
 - NSBitmapImageRep pixel-level color detection
 - MVVM architecture with @Observable state management
 
+[中文文档](README_cn.md)
+
 ## License
 
 MIT
