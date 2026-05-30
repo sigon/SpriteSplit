@@ -18,7 +18,7 @@ Mac 原生精灵图裁剪工具。从 AI 生成的图片或 sprite sheet 中快�
 macOS 14+ (Sonoma) 系统。
 
 ```bash
-git clone https://github.com/your/SpriteSplit.git
+git clone https://github.com/sigon/SpriteSplit.git
 cd SpriteSplit
 ./build-app.sh
 open .build/app/SpriteSplit.app
