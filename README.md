@@ -1,5 +1,7 @@
 # SpriteSplit
 
+> [中文文档](README_cn.md)
+
 A native macOS app for cropping sprite sheets and AI-generated images. Quickly draw selections, remove backgrounds, and batch export as uniformly-sized PNGs.
 
 ## Features
@@ -51,8 +53,6 @@ python picsplit.py input.png -o output/ -m isnet -s 0,0,64,64 --size 32x32
 - Color-key flood-fill algorithm (BFS edge expansion + grayscale mask + CGImage.masking)
 - NSBitmapImageRep pixel-level color detection
 - MVVM architecture with @Observable state management
-
-[中文文档](README_cn.md)
 
 ## License
 

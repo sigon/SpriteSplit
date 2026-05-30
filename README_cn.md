@@ -1,5 +1,7 @@
 # SpriteSplit
 
+> [English](README.md)
+
 Mac 原生精灵图裁剪工具。从 AI 生成的图片或 sprite sheet 中快速框选、去背景、批量导出为统一尺寸的 PNG。
 
 ## 功能
@@ -51,8 +53,6 @@ python picsplit.py input.png -o output/ -m isnet -s 0,0,64,64 --size 32x32
 - 色键泛洪算法（BFS 边缘扩展 + 灰度 mask + CGImage.masking）
 - NSBitmapImageRep 像素级颜色检测
 - MVVM 架构 + @Observable 状态管理
-
-[English](README.md)
 
 ## 许可证
 
